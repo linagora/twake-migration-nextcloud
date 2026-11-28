@@ -34,12 +34,15 @@ describe('opsServer', () => {
   let port: number
   let rabbitConnected: boolean
   let shuttingDown: boolean
+  let alive: boolean
 
   beforeEach(async () => {
     port = await pickPort()
     rabbitConnected = false
     shuttingDown = false
+    alive = true
     server = createOpsServer(port, {
+      isAlive: () => alive,
       isRabbitMQConnected: () => rabbitConnected,
       isShuttingDown: () => shuttingDown,
     }, logger)
@@ -54,6 +57,11 @@ describe('opsServer', () => {
     const res = await get(port, '/healthz')
     expect(res.status).toBe(200)
     expect(res.body).toBe('ok')
+  })
+
+  it('/healthz returns 503 once the liveness signal fails', async () => {
+    alive = false
+    expect((await get(port, '/healthz')).status).toBe(503)
   })
 
   it('/readyz returns 503 until RabbitMQ is connected', async () => {

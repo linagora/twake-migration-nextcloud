@@ -19,11 +19,23 @@ export function enableDefaultMetrics(): void {
   collectDefaultMetrics({ register: registry })
 }
 
-/** 1 when the RabbitMQ connection is up, 0 otherwise. */
+let rabbitmqConnectedSource: () => boolean = () => false
+
+/**
+ * @param source - Function returning whether the RabbitMQ client is connected
+ */
+export function bindRabbitMQConnectedSource(source: () => boolean): void {
+  rabbitmqConnectedSource = source
+}
+
+/** 1 when the RabbitMQ connection is up, 0 otherwise, sampled on scrape. */
 export const rabbitmqConnected = new Gauge({
   name: 'nextcloud_migration_rabbitmq_connected',
   help: 'Whether the RabbitMQ connection is established (1) or not (0).',
   registers: [registry],
+  collect() {
+    this.set(rabbitmqConnectedSource() ? 1 : 0)
+  },
 })
 
 // Pull-model source for the active-migrations gauge. The runner holds

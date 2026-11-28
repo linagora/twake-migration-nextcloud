@@ -8,11 +8,17 @@ The service exposes a small HTTP server on `HTTP_PORT` (default `8080`) with thr
 
 | Path | Purpose |
 |---|---|
-| `/healthz` | Liveness probe. Always returns 200 while the process is alive. Deliberately cheap — a stuck event loop can still return 200, which is the point of separating it from readiness. |
+| `/healthz` | Liveness probe. Returns 200 unless RabbitMQ has been disconnected for more than 10 minutes; then it returns 503 so Kubernetes restarts a client stuck disconnected. Separate from readiness, which flips on any disconnection. |
 | `/readyz` | Readiness probe. Returns 200 only when RabbitMQ is connected and the process is not shutting down. Flips to 503 as soon as SIGTERM is received so load balancers and `PodDisruptionBudget` logic stop routing to the pod before the drain begins. |
 | `/metrics` | Prometheus text exposition. Scrape interval of 15–30 s is plenty; the metrics below are counters and gauges, not high-cardinality. |
 
 In Kubernetes, point `livenessProbe` at `/healthz` and `readinessProbe` at `/readyz`. The default Helm chart values do this for you.
+
+Two limits of the liveness probe:
+
+- A broker outage longer than 10 minutes restarts the pod too. A restarted pod gives up after 5 connection attempts 5 seconds apart, so it goes into CrashLoopBackOff until the broker is back, and Kubernetes backoff can delay its return by a few minutes.
+- A stuck pod is not restarted while migrations are running, since they do not need RabbitMQ. It restarts once they finish.
+- A subscription that keeps failing to restore while the connection stays up does not fail the probe; the client retries it with a backoff capped at 60 seconds.
 
 ### Metrics worth alerting on
 

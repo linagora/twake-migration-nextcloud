@@ -12,7 +12,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@linagora/rabbitmq-client": "^0.1.2",
+    "@linagora/rabbitmq-client": "^0.7.2",
     "cozy-stack-client": "^60.23.0",
     "pino": "^9.6.0",
     "prom-client": "^15.1.3"

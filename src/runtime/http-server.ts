@@ -19,9 +19,10 @@ export interface OpsServer {
  * state of RabbitMQ and the shutdown flag so `/readyz` flips to 503
  * during graceful shutdown, which tells Kubernetes to stop routing
  * new traffic (relevant once the chart adds a Service; harmless
- * otherwise).
+ * otherwise). `isAlive` drives `/healthz`.
  */
 export interface ReadinessSignals {
+  isAlive: () => boolean
   isRabbitMQConnected: () => boolean
   isShuttingDown: () => boolean
 }
@@ -43,10 +44,13 @@ export function createOpsServer(
       return
     }
     if (url === '/healthz') {
-      // Liveness — is the process reachable at all. A green /healthz
-      // plus a stuck event loop would still return 200; that is the
-      // point of keeping it deliberately cheap.
-      res.writeHead(200, { 'Content-Type': 'text/plain' }).end('ok')
+      // Liveness — fails once RabbitMQ has been disconnected for too long,
+      // which only a restart fixes. Still cheap: a stuck event loop would
+      // not answer at all, and kubelet restarts on that too.
+      const alive = signals.isAlive()
+      res
+        .writeHead(alive ? 200 : 503, { 'Content-Type': 'text/plain' })
+        .end(alive ? 'ok' : 'not alive')
       return
     }
     if (url === '/readyz') {
